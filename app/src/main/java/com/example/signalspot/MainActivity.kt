@@ -92,7 +92,7 @@ import kotlinx.coroutines.delay
 private enum class AppNavTab(val label: String, @DrawableRes val iconRes: Int) {
     MAP("Map", R.drawable.ic_pin_gps),
     STATS("Stats", R.drawable.ic_nearest_strong),
-    MORE("More", R.drawable.ic_more_dots)
+    SETTINGS("Settings", R.drawable.ic_settings_gear)
 }
 
 class MainActivity : ComponentActivity() {
@@ -202,8 +202,7 @@ class MainActivity : ComponentActivity() {
                                         isSquareSheetOpen = open
                                         if (open) isBottomOptionsOpen = false
                                     },
-                                    onRequestMyLocation = { locateRequestCounter++ },
-                                    onOpenSettings = { activeTab = AppNavTab.MORE }
+                                    onRequestMyLocation = { locateRequestCounter++ }
                                 )
                             }
 
@@ -214,8 +213,8 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            AppNavTab.MORE -> {
-                                SignalMoreScreen(
+                            AppNavTab.SETTINGS -> {
+                                SignalSettingsScreen(
                                     totalReadings = readings.size,
                                     pendingOfflineCount = pendingOfflineCount,
                                     syncErrorMessage = syncErrorMessage,
@@ -325,7 +324,7 @@ private fun SignalSpotSplashOverlay() {
             Spacer(modifier = Modifier.weight(0.24f))
 
             Image(
-                painter = painterResource(R.drawable.ic_signalspot_logo),
+                painter = painterResource(R.drawable.ic_signalspot_logo_light),
                 contentDescription = "SignalSpot Emblem",
                 modifier = Modifier
                     .size(104.dp)
@@ -742,7 +741,7 @@ private fun QualityMetricPill(label: String, count: Int, percent: Int, color: Co
 }
 
 @Composable
-private fun SignalMoreScreen(
+private fun SignalSettingsScreen(
     totalReadings: Int,
     pendingOfflineCount: Int,
     syncErrorMessage: String?,

@@ -370,8 +370,7 @@ fun SignalHeatmapView(
     navBarOnlyPadding: Dp = bottomControlsPadding,
     isBottomOptionsOpen: Boolean = false,
     onSquareSelectionChanged: ((Boolean) -> Unit)? = null,
-    onRequestMyLocation: (() -> Unit)? = null,
-    onOpenSettings: (() -> Unit)? = null
+    onRequestMyLocation: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -628,56 +627,32 @@ fun SignalHeatmapView(
                         )
                     }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    val (pillText, pillColor) = when {
+                        syncErrorMessage != null -> "Check Rules" to SignalWeakRed
+                        pendingOfflineCount > 0 -> "$pendingOfflineCount Queued" to SignalFairAmber
+                        else -> "Synced" to SignalStrongGreen
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = pillColor.copy(alpha = 0.14f)
                     ) {
-                        val (pillText, pillColor) = when {
-                            syncErrorMessage != null -> "Check Rules" to SignalWeakRed
-                            pendingOfflineCount > 0 -> "$pendingOfflineCount Queued" to SignalFairAmber
-                            else -> "Synced (${readings.size})" to SignalStrongGreen
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = pillColor.copy(alpha = 0.14f)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(pillColor)
-                                )
-                                Text(
-                                    text = pillText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = pillColor
-                                )
-                            }
-                        }
-
-                        if (onOpenSettings != null) {
-                            Surface(
-                                onClick = onOpenSettings,
-                                shape = CircleShape,
-                                color = Color.Transparent,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_settings_gear),
-                                        contentDescription = "Settings",
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(pillColor)
+                            )
+                            Text(
+                                text = pillText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = pillColor
+                            )
                         }
                     }
                 }
@@ -768,66 +743,24 @@ fun SignalHeatmapView(
                 }
             }
 
-            // Quick Compass / Recenter Circular Icon Button (smoothly tucks away while Options drawer is open so it never collides with +/-)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            // Transient Map Feedback Banner
+            AnimatedVisibility(
+                visible = mapNoticeMessage != null,
+                enter = fadeIn(tween(PANEL_ANIM_ENTER_MS)) + expandVertically(tween(PANEL_ANIM_ENTER_MS)),
+                exit = fadeOut(tween(PANEL_ANIM_EXIT_MS)) + shrinkVertically(tween(PANEL_ANIM_EXIT_MS)),
+                modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
-                AnimatedVisibility(
-                    visible = !isBottomOptionsOpen,
-                    enter = fadeIn(tween(200)),
-                    exit = fadeOut(tween(160))
-                ) {
                 Surface(
-                    onClick = {
-                        selectedSquareKey = null
-                        onRequestMyLocation?.invoke()
-                        if (hasLiveGps) {
-                            activeFocusMode = MapFocusMode.MY_GPS
-                            moveCameraSmoothly(mapView, GeoPoint(userLat, userLng), 19.0)
-                        } else {
-                            activeFocusMode = MapFocusMode.BSU_CAMPUS
-                            moveCameraSmoothly(mapView, GeoPoint(CAMPUS_LAT, CAMPUS_LON), 18.5)
-                            mapNoticeMessage = "Locating GPS · Showing BSU Campus"
-                        }
-                    },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    border = floatingBorder,
-                    shadowElevation = 8.dp,
-                    modifier = Modifier.size(40.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    shadowElevation = 4.dp
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_navigation_arrow),
-                            contentDescription = "Center on GPS",
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-                }
-
-                // Transient Map Feedback Banner
-                AnimatedVisibility(
-                    visible = mapNoticeMessage != null,
-                    enter = fadeIn(tween(PANEL_ANIM_ENTER_MS)) + expandVertically(tween(PANEL_ANIM_ENTER_MS)),
-                    exit = fadeOut(tween(PANEL_ANIM_EXIT_MS)) + shrinkVertically(tween(PANEL_ANIM_EXIT_MS))
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.inverseSurface,
-                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                        shadowElevation = 4.dp
-                    ) {
-                        Text(
-                            text = lastNoticeText,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
+                    Text(
+                        text = lastNoticeText,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
         }
