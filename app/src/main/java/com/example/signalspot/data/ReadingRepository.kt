@@ -39,14 +39,12 @@ class ReadingRepository(
      */
     fun saveReading(reading: SignalReading) {
         val docId = reading.id.ifBlank { UUID.randomUUID().toString() }
-        val record = if (reading.id == docId && reading.gridKey.isNotBlank()) {
-            reading
-        } else {
-            reading.copy(
-                id = docId,
-                gridKey = reading.gridKey.ifBlank { gridKeyFor(reading.lat, reading.lng) }
-            )
-        }
+        val normalizedCarrier = normalizeCarrierName(reading.carrier)
+        val record = reading.copy(
+            id = docId,
+            gridKey = reading.gridKey.ifBlank { gridKeyFor(reading.lat, reading.lng) },
+            carrier = normalizedCarrier
+        )
         readingsCollection.document(docId).set(record)
     }
 
@@ -84,7 +82,10 @@ class ReadingRepository(
                     if (doc.metadata.hasPendingWrites()) {
                         pendingCount++
                     }
-                    doc.toObject(SignalReading::class.java)
+                    doc.toObject(SignalReading::class.java)?.let { parsed ->
+                        val normalized = normalizeCarrierName(parsed.carrier)
+                        if (normalized != parsed.carrier) parsed.copy(carrier = normalized) else parsed
+                    }
                 }
                 onUpdate(list, pendingCount, null)
             }

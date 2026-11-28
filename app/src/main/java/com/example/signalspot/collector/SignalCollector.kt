@@ -83,6 +83,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.signalspot.R
 import com.example.signalspot.data.SignalReading
 import com.example.signalspot.data.gridKeyFor
+import com.example.signalspot.data.normalizeCarrierName
 import com.example.signalspot.ui.theme.SignalFairAmber
 import com.example.signalspot.ui.theme.SignalStrongGreen
 import com.example.signalspot.ui.theme.SignalWeakRed
@@ -91,7 +92,6 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import java.util.Locale
 import java.util.UUID
 
 private const val MIN_WALK_DISTANCE_METERS = 20f
@@ -1016,12 +1016,13 @@ fun readCurrentSignal(context: Context): RawSignalSnapshot {
 
     val rawCarrier = telephonyManager.networkOperatorName?.trim().orEmpty()
     val simCarrier = telephonyManager.simOperatorName?.trim().orEmpty()
-    val chosenCarrier = when {
-        rawCarrier.isNotEmpty() -> rawCarrier
-        simCarrier.isNotEmpty() -> simCarrier
-        else -> "Unknown"
-    }
-    val carrier = normalizeCarrierName(chosenCarrier)
+    val networkPlmn = telephonyManager.networkOperator?.trim().orEmpty()
+    val simPlmn = telephonyManager.simOperator?.trim().orEmpty()
+    val knownCarriers = setOf("DITO", "Smart", "Globe")
+    val carrier = listOf(rawCarrier, simCarrier, networkPlmn, simPlmn)
+        .map { normalizeCarrierName(it) }
+        .firstOrNull { it in knownCarriers }
+        ?: normalizeCarrierName(rawCarrier.ifEmpty { simCarrier.ifEmpty { networkPlmn } })
 
     val signalStrength = telephonyManager.signalStrength
     val level = (signalStrength?.level ?: 0).coerceIn(0, 4)
@@ -1070,16 +1071,6 @@ private fun inferGenerationFromCellSignal(cellSignals: List<CellSignalStrength>)
         cellSignals.any { it is CellSignalStrengthWcdma || it is CellSignalStrengthTdscdma } -> "3G"
         cellSignals.any { it is CellSignalStrengthGsm || it is CellSignalStrengthCdma } -> "2G"
         else -> "Unknown"
-    }
-}
-
-private fun normalizeCarrierName(raw: String): String {
-    val lower = raw.lowercase(Locale.ROOT)
-    return when {
-        "smart" in lower || "tnt" in lower || "talk 'n text" in lower || "sun" in lower -> "Smart"
-        "globe" in lower || "tm" == lower || "touch mobile" in lower || "islacom" in lower -> "Globe"
-        "dito" in lower -> "DITO"
-        else -> raw
     }
 }
 

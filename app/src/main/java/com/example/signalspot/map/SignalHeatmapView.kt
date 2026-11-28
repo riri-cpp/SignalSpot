@@ -75,6 +75,7 @@ import com.example.signalspot.collector.SignalStrengthBars
 import com.example.signalspot.data.GRID_SIZE
 import com.example.signalspot.data.SignalReading
 import com.example.signalspot.data.gridKeyFor
+import com.example.signalspot.data.normalizeCarrierName
 import com.example.signalspot.ui.theme.SignalFairAmber
 import com.example.signalspot.ui.theme.SignalStrongGreen
 import com.example.signalspot.ui.theme.SignalWeakRed
@@ -201,7 +202,8 @@ private fun buildGridSquares(
     for ((key, squareReadings) in groupedAll) {
         val filtered = squareReadings.filter { r ->
             val carrierMatches =
-                carrierFilter == "All" || r.carrier.equals(carrierFilter, ignoreCase = true)
+                carrierFilter == "All" ||
+                    normalizeCarrierName(r.carrier).equals(carrierFilter, ignoreCase = true)
             val networkMatches =
                 networkFilter == "All" || r.networkType.equals(networkFilter, ignoreCase = true)
             carrierMatches && networkMatches
@@ -1208,7 +1210,7 @@ private fun SquareComparisonCard(
 
             listOf("Smart", "Globe", "DITO").forEach { cName ->
                 val cList = summary.allReadingsInSquare.filter {
-                    it.carrier.equals(cName, ignoreCase = true)
+                    normalizeCarrierName(it.carrier).equals(cName, ignoreCase = true)
                 }
                 Row(
                     modifier = Modifier
