@@ -186,13 +186,32 @@ private data class GridSquareSummary(
 /**
  * Groups real Firestore [SignalReading] records into ~22 m x 22 m squares (GRID_SIZE = 0.0002)
  * filtered by both Carrier and Network Type (Proposal Week 2 & Part 5A).
+ *
+ * Fixes:
+ * 1. Ignores invalid/blank sensor records (Unknown carrier with 0 bars & 0 dBm) so they never
+ *    drag down valid Smart/Globe/DITO readings into Red.
+ * 2. When viewing "All" carriers, averages equally across carriers that ACTUALLY have readings
+ *    in the square (missing carriers never count as 0, and one carrier's repeated logs don't
+ *    drown out another carrier).
+ * 3. Only downgrades a square to Weak/2G when >= 50% of its readings are 2G (never letting a
+ *    single stray 2G reading override strong 4G/5G readings).
  */
 private fun buildGridSquares(
     allReadings: List<SignalReading>,
     carrierFilter: String,
     networkFilter: String
 ): List<GridSquareSummary> {
-    val validReadings = allReadings.filter { it.lat != 0.0 || it.lng != 0.0 }
+    val knownCarriers = setOf("Smart", "Globe", "DITO")
+
+    // Filter out invalid coordinates and blank/unreadable SIM records (0 bars, 0 dBm, Unknown)
+    val validReadings = allReadings.filter { r ->
+        val hasCoords = r.lat != 0.0 || r.lng != 0.0
+        val normalizedCarrier = normalizeCarrierName(r.carrier)
+        val isEmptyUnreadable =
+            normalizedCarrier == "Unknown" && r.level == 0 && r.dbm == 0
+        hasCoords && !isEmptyUnreadable
+    }
+
     val groupedAll = validReadings.groupBy { reading ->
         reading.gridKey.ifBlank { gridKeyFor(reading.lat, reading.lng) }
     }
@@ -200,10 +219,22 @@ private fun buildGridSquares(
     val summaries = mutableListOf<GridSquareSummary>()
 
     for ((key, squareReadings) in groupedAll) {
-        val filtered = squareReadings.filter { r ->
+        // If this square has readings from known Philippine carriers (Smart/Globe/DITO),
+        // exclude stray "Unknown" carrier records from polluting the square's score.
+        val hasKnownCarrierInSquare = squareReadings.any {
+            normalizeCarrierName(it.carrier) in knownCarriers
+        }
+        val cleanSquareReadings = if (hasKnownCarrierInSquare) {
+            squareReadings.filter { normalizeCarrierName(it.carrier) in knownCarriers }
+        } else {
+            squareReadings
+        }
+
+        val filtered = cleanSquareReadings.filter { r ->
+            val normalizedCarrier = normalizeCarrierName(r.carrier)
             val carrierMatches =
                 carrierFilter == "All" ||
-                    normalizeCarrierName(r.carrier).equals(carrierFilter, ignoreCase = true)
+                    normalizedCarrier.equals(carrierFilter, ignoreCase = true)
             val networkMatches =
                 networkFilter == "All" || r.networkType.equals(networkFilter, ignoreCase = true)
             carrierMatches && networkMatches
@@ -214,11 +245,19 @@ private fun buildGridSquares(
         val row = floor(sample.lat / GRID_SIZE).toLong()
         val col = floor(sample.lng / GRID_SIZE).toLong()
 
-        val avgBars = filtered.map { it.level }.average()
-        val latestIs2G = filtered.maxByOrNull { it.timestamp }?.networkType == "2G"
+        // Compute per-carrier averages for carriers that actually exist in `filtered`
+        val byCarrier = filtered.groupBy { normalizeCarrierName(it.carrier) }
+        val carrierAverages = byCarrier.values.map { list ->
+            val avg = list.map { it.level }.average()
+            val isMostly2G = list.count { it.networkType.equals("2G", ignoreCase = true) } * 2 >= list.size
+            avg to isMostly2G
+        }
+
+        val avgBars = carrierAverages.map { it.first }.average()
+        val majorityIs2G = carrierAverages.count { it.second } * 2 >= carrierAverages.size
 
         val signalLevel = when {
-            latestIs2G || avgBars < 1.5 -> SignalLevel.WEAK
+            majorityIs2G || avgBars < 1.5 -> SignalLevel.WEAK
             avgBars >= 3.0 -> SignalLevel.STRONG
             else -> SignalLevel.FAIR
         }
@@ -230,7 +269,7 @@ private fun buildGridSquares(
                 col = col,
                 level = signalLevel,
                 avgBars = avgBars,
-                allReadingsInSquare = squareReadings,
+                allReadingsInSquare = cleanSquareReadings,
                 filteredReadings = filtered
             )
         )
@@ -1266,10 +1305,12 @@ private fun SquareComparisonCard(
                         } else {
                             "— dBm"
                         }
+                        val carrierMostly2G =
+                            cList.count { it.networkType.equals("2G", ignoreCase = true) } * 2 >= cList.size
                         val barColor = when {
+                            carrierMostly2G || avgB < 1.5 -> SignalWeakRed
                             avgB >= 3.0 -> SignalStrongGreen
-                            avgB >= 1.5 -> SignalFairAmber
-                            else -> SignalWeakRed
+                            else -> SignalFairAmber
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
