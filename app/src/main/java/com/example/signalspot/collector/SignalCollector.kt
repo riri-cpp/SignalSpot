@@ -483,16 +483,23 @@ fun SignalCollectorBottomCard(
                     (movedMeters >= MIN_WALK_DISTANCE_METERS && elapsedMs >= MIN_TIME_BETWEEN_SAVES_MS)
 
                 if (shouldAutoSave) {
-                    val reading = snapshot.toSignalReading(
-                        lat = loc.latitude,
-                        lng = loc.longitude,
-                        accuracy = loc.accuracy
-                    )
-                    onReadingCaptured?.invoke(reading)
-                    persistLastSavedAnchor(loc, nowMs)
-                    sessionSavedCount++
-                    gpsStatusText =
-                        "Auto-Recording · Saved #$sessionSavedCount · $sourceTag ±${loc.accuracy.toInt()}m"
+                    // Do not pollute Firebase with unreadable blank SIM records (Unknown, 0 bars, 0 dBm)
+                    val isUnreadableSim =
+                        snapshot.carrier == "Unknown" && snapshot.level == 0 && snapshot.dbm == 0
+                    if (isUnreadableSim) {
+                        gpsStatusText = "Standby: No SIM signal detected ($sourceTag ±${loc.accuracy.toInt()}m)"
+                    } else {
+                        val reading = snapshot.toSignalReading(
+                            lat = loc.latitude,
+                            lng = loc.longitude,
+                            accuracy = loc.accuracy
+                        )
+                        onReadingCaptured?.invoke(reading)
+                        persistLastSavedAnchor(loc, nowMs)
+                        sessionSavedCount++
+                        gpsStatusText =
+                            "Auto-Recording · Saved #$sessionSavedCount · $sourceTag ±${loc.accuracy.toInt()}m"
+                    }
                 } else {
                     gpsStatusText =
                         "Auto-Recording · ${movedMeters.toInt()}m/20m · $sourceTag ±${loc.accuracy.toInt()}m"
