@@ -86,7 +86,7 @@ The map groups nearby readings into approximately **22 m × 22 m squares**.
 -   **Collection behavior:** Automatic recording is intended to run only
     while the app is open on screen.
 -   **Initial pilot area:** Batangas State University -- Alangilan
-    Campus and nearby streets, including Golden Country Homes.
+    Campus.
 -   **Accounts:** The proposed design does not require user accounts.
 -   **Maps:** Uses OpenStreetMap data through osmdroid; no paid Google
     Maps API key is planned.
