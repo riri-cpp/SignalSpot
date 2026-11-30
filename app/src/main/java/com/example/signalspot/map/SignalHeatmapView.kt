@@ -160,17 +160,17 @@ private enum class MapFocusMode {
     MY_GPS
 }
 
-private enum class SignalLevel(
+internal enum class SignalLevel(
     val label: String,
     val fillColor: Int,
     val composeColor: Color
 ) {
-    STRONG("Strong", AndroidColor.argb(128, 18, 183, 106), SignalStrongGreen),
-    FAIR("Fair", AndroidColor.argb(128, 245, 158, 11), SignalFairAmber),
-    WEAK("Weak / 2G", AndroidColor.argb(128, 239, 68, 68), SignalWeakRed)
+    STRONG("Strong", 0x8012B76A.toInt(), SignalStrongGreen),
+    FAIR("Fair", 0x80F59E0B.toInt(), SignalFairAmber),
+    WEAK("Weak / 2G", 0x80EF4444.toInt(), SignalWeakRed)
 }
 
-private data class GridSquareSummary(
+internal data class GridSquareSummary(
     val gridKey: String,
     val row: Long,
     val col: Long,
@@ -196,7 +196,7 @@ private data class GridSquareSummary(
  * 3. Only downgrades a square to Weak/2G when >= 50% of its readings are 2G (never letting a
  *    single stray 2G reading override strong 4G/5G readings).
  */
-private fun buildGridSquares(
+internal fun buildGridSquares(
     allReadings: List<SignalReading>,
     carrierFilter: String,
     networkFilter: String
