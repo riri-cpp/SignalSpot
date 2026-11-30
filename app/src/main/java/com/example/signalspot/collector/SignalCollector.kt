@@ -618,18 +618,6 @@ fun SignalCollectorBottomCard(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            // Sleek mockup sheet handle
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .width(38.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
             if (!hasFineLocation || !hasPhonePermission) {
                 Text(
                     text = if (hasCoarseLocation && !hasFineLocation) {
