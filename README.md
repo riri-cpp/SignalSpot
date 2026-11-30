@@ -171,20 +171,16 @@ gradlew.bat installDebug
 If your local setup uses a different module name or build variant, use
 the tasks defined by this repository.
 
-## 🗂️ Project Structure
+## 📁 Project Structure
 
-The exact folder and file structure should be documented here once the
-implementation is finalized. The proposed solution separates the main
-responsibilities into clear areas:
-
--   **UI / Map** --- Compose screen, map display, filters, and signal
-    detail views.
--   **Signal collection** --- Cellular, Wi-Fi, and location measurement.
--   **Recording control** --- Movement threshold, GPS accuracy checks,
-    and pause/resume behavior.
--   **Data and synchronization** --- Reading storage, Firestore access,
-    offline queue, and duplicate prevention.
-
+```
+app/src/main/java/com/example/signalspot/
+├── collector/       # Cellular, Wi-Fi, and location measurement; recording control
+├── data/            # Reading storage, Firestore access, offline queue, duplicate prevention
+├── map/             # Map display, filters, signal detail views
+├── ui/theme/        # Compose theme (colors, typography)
+└── MainActivity.kt  # App entry point
+```
 
 
 ## 👥 Project Team
