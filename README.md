@@ -22,12 +22,13 @@ SignalSpot aims to make local connectivity information easier to
 understand by turning phone-collected measurements into a shared,
 map-based view.
 
-**Who can benefit?** - 🎓 **Students and remote workers** looking for a
-reliable place for online classes, calls, and uploads. - 🏠 **Renters
-and boarding-house hunters** comparing local carrier performance before
-choosing a place to stay. - 🛵 **Commuters and delivery riders**
-identifying useful signal spots along their routes. - 📱 **Everyday
-mobile users** who need a more reliable connection for communication and
+**Who can benefit?** 
+- 🎓 **Students and remote workers** looking for a
+reliable place for online classes, calls, and uploads. 
+- 🏠 **Renters and boarding-house hunters** comparing local carrier performance before
+choosing a place to stay. 
+- 🛵 **Commuters and delivery riders** identifying useful signal spots along their routes. 
+- 📱 **Everydaymobile users** who need a more reliable connection for communication and
 digital transactions.
 
 ## 🚀 Key Features
