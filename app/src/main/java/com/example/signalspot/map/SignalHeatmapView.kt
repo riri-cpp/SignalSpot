@@ -19,6 +19,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1098,6 +1099,8 @@ private fun SquareComparisonCard(
     summary: GridSquareSummary,
     onClose: () -> Unit
 ) {
+    var expandedRow by remember(summary.gridKey) { mutableStateOf<String?>(null) }
+    val totalSquareReadings = summary.allReadingsInSquare.size
     val latestTime = summary.allReadingsInSquare.maxOfOrNull { it.timestamp } ?: 0L
     val relativeTime = if (latestTime > 0L) {
         DateUtils.getRelativeTimeSpanString(
@@ -1184,10 +1187,152 @@ private fun SquareComparisonCard(
                 val cList = summary.allReadingsInSquare.filter {
                     normalizeCarrierName(it.carrier).equals(cName, ignoreCase = true)
                 }
-                Row(
+                val isExpanded = expandedRow == cName
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 3.dp),
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (isExpanded) {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            } else {
+                                Color.Transparent
+                            }
+                        )
+                        .clickable {
+                            expandedRow = if (isExpanded) null else cName
+                        }
+                        .padding(horizontal = 4.dp, vertical = 3.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_cell_tower),
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = cName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (cList.isNotEmpty()) {
+                                val net = cList.maxByOrNull { it.timestamp }?.networkType ?: ""
+                                if (net.isNotBlank()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
+                                        Text(
+                                            text = net,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (cList.isEmpty()) {
+                            Text(
+                                text = "No data yet",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            val avgB = cList.map { it.level }.average()
+                            val validDbms = cList.map { it.dbm }.filter { it < 0 }
+                            val avgD = if (validDbms.isNotEmpty()) {
+                                "${validDbms.average().toInt()} dBm"
+                            } else {
+                                "— dBm"
+                            }
+                            val carrierMostly2G =
+                                cList.count { it.networkType.equals("2G", ignoreCase = true) } * 2 >= cList.size
+                            val barColor = when {
+                                carrierMostly2G || avgB < 1.5 -> SignalWeakRed
+                                avgB >= 3.0 -> SignalStrongGreen
+                                else -> SignalFairAmber
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "${String.format(Locale.US, "%.1f", avgB)} bars ($avgD)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                SignalStrengthBars(
+                                    level = avgB.roundToInt(),
+                                    activeColor = barColor
+                                )
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = isExpanded,
+                        enter = fadeIn(tween(150)) + expandVertically(tween(180)),
+                        exit = fadeOut(tween(120)) + shrinkVertically(tween(150))
+                    ) {
+                        val pct = if (totalSquareReadings > 0) {
+                            (cList.size * 100) / totalSquareReadings
+                        } else {
+                            0
+                        }
+                        val netBreakdown = listOf("5G", "4G", "3G", "2G")
+                            .mapNotNull { gen ->
+                                val cnt = cList.count { it.networkType.equals(gen, ignoreCase = true) }
+                                if (cnt > 0) "$cnt $gen" else null
+                            }
+                            .joinToString(" · ")
+                        val detailLine = if (cList.isEmpty()) {
+                            "0 of $totalSquareReadings readings in this square"
+                        } else {
+                            val base = "${cList.size} of $totalSquareReadings readings ($pct%)"
+                            if (netBreakdown.isNotEmpty()) "$base · $netBreakdown" else base
+                        }
+                        Text(
+                            text = detailLine,
+                            modifier = Modifier.padding(start = 21.dp, top = 3.dp, bottom = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            val wifiReadings = summary.allReadingsInSquare.mapNotNull { it.wifiDbm }
+            val isWifiExpanded = expandedRow == "Wi-Fi"
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (isWifiExpanded) {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        } else {
+                            Color.Transparent
+                        }
+                    )
+                    .clickable {
+                        expandedRow = if (isWifiExpanded) null else "Wi-Fi"
+                    }
+                    .padding(horizontal = 4.dp, vertical = 3.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1196,108 +1341,47 @@ private fun SquareComparisonCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_cell_tower),
+                            painter = painterResource(
+                                if (wifiReadings.isNotEmpty()) R.drawable.ic_wifi_on else R.drawable.ic_wifi_off
+                            ),
                             contentDescription = null,
                             modifier = Modifier.size(15.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = cName,
+                            text = "Wi-Fi",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold
                         )
-                        if (cList.isNotEmpty()) {
-                            val net = cList.maxByOrNull { it.timestamp }?.networkType ?: ""
-                            if (net.isNotBlank()) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
-                                ) {
-                                    Text(
-                                        text = net,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
                     }
-
-                    if (cList.isEmpty()) {
-                        Text(
-                            text = "No data yet",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        val avgB = cList.map { it.level }.average()
-                        val validDbms = cList.map { it.dbm }.filter { it < 0 }
-                        val avgD = if (validDbms.isNotEmpty()) {
-                            "${validDbms.average().toInt()} dBm"
-                        } else {
-                            "— dBm"
-                        }
-                        val carrierMostly2G =
-                            cList.count { it.networkType.equals("2G", ignoreCase = true) } * 2 >= cList.size
-                        val barColor = when {
-                            carrierMostly2G || avgB < 1.5 -> SignalWeakRed
-                            avgB >= 3.0 -> SignalStrongGreen
-                            else -> SignalFairAmber
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "${String.format(Locale.US, "%.1f", avgB)} bars ($avgD)",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Medium
-                            )
-                            SignalStrengthBars(
-                                level = avgB.roundToInt(),
-                                activeColor = barColor
-                            )
-                        }
-                    }
-                }
-            }
-
-            val wifiReadings = summary.allReadingsInSquare.mapNotNull { it.wifiDbm }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 5.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            if (wifiReadings.isNotEmpty()) R.drawable.ic_wifi_on else R.drawable.ic_wifi_off
-                        ),
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                     Text(
-                        text = "Wi-Fi",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
+                        text = if (wifiReadings.isNotEmpty()) {
+                            "Avg ${wifiReadings.average().toInt()} dBm (${wifiReadings.size} samples)"
+                        } else {
+                            "No Wi-Fi readings"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Text(
-                    text = if (wifiReadings.isNotEmpty()) {
-                        "Avg ${wifiReadings.average().toInt()} dBm (${wifiReadings.size} samples)"
+
+                AnimatedVisibility(
+                    visible = isWifiExpanded,
+                    enter = fadeIn(tween(150)) + expandVertically(tween(180)),
+                    exit = fadeOut(tween(120)) + shrinkVertically(tween(150))
+                ) {
+                    val wifiPct = if (totalSquareReadings > 0) {
+                        (wifiReadings.size * 100) / totalSquareReadings
                     } else {
-                        "No Wi-Fi readings"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                        0
+                    }
+                    Text(
+                        text = "${wifiReadings.size} of $totalSquareReadings readings had connected Wi-Fi ($wifiPct%)",
+                        modifier = Modifier.padding(start = 21.dp, top = 3.dp, bottom = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
